@@ -23,7 +23,7 @@ export default async function TrailPage({ params }: PageProps<"/trails/[id]">) {
   const trail = await getTrail(Number(id));
   if (!trail) notFound();
 
-  const [park, reviews, wildlife] = await Promise.all([getPark(trail.parkId), getTrailReviews(trail.id), getSpeciesByIds(trail.speciesSeen)]);
+  const [park, reviews, wildlife] = await Promise.all([getPark(trail.parkId), getTrailReviews(), getSpeciesByIds(trail.speciesSeen)]);
   const permit = park?.permits[0];
 
   return (

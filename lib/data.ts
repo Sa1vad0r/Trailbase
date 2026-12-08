@@ -103,7 +103,17 @@ export async function getPark(id: number): Promise<Park | undefined> {
 export async function getTrails(): Promise<Trail[]> {
   const trails = db.prepare("SELECT * FROM trails ORDER BY name").all() as Array<{ id: number; parkId: number; name: string; description: string; elevation: number; length: number; difficulty: string; route: string; start: string; end: string; topo: string; avgRating: number; accessNotes: string }>;
   return trails.map((t) => ({
-    ...t,
+    id: t.id,
+    parkId: t.parkId,
+    name: t.name,
+    description: t.description,
+    elevation: t.elevation,
+    distanceMi: t.length,
+    difficulty: (t.difficulty as Difficulty) || "Easy",
+    route: t.route,
+    topo: { cx: Math.random() * 300 + 50, cy: Math.random() * 100 + 50, rot: Math.random() * 60 - 30 },
+    avgRating: t.avgRating,
+    accessNotes: t.accessNotes,
     trailType: (["Loop", "Out and back", "Point to point"] as const)[t.id % 3],
     estTime: Math.ceil(t.length / 2),
     hikesLogged: (db.prepare("SELECT COUNT(DISTINCT hikeId) as cnt FROM hike_trails WHERE trailId = ?").get(t.id) as { cnt: number }).cnt,
@@ -111,7 +121,6 @@ export async function getTrails(): Promise<Trail[]> {
     speciesSeen: [],
     start: [Math.random() * 300 + 50, Math.random() * 300 + 50] as [number, number],
     end: [Math.random() * 300 + 50, Math.random() * 300 + 50] as [number, number],
-    topo: { cx: Math.random() * 300 + 50, cy: Math.random() * 100 + 50, rot: Math.random() * 60 - 30 },
   }));
 }
 
@@ -164,7 +173,13 @@ export async function getHikes(): Promise<Hike[]> {
     .all(currentHikerId) as Array<{ id: number; date: string; milesCovered: number; rating: number; perceivedDifficulty: string; comments: string; parkName: string }>;
 
   return hikes.map((h) => ({
-    ...h,
+    id: h.id,
+    date: h.date,
+    milesCovered: h.milesCovered,
+    rating: h.rating,
+    perceivedDifficulty: (h.perceivedDifficulty as "Easy" | "Moderate" | "Hard" | "Extreme") || "Moderate",
+    comments: h.comments,
+    parkName: h.parkName,
     trailIds: (db.prepare("SELECT trailId FROM hike_trails WHERE hikeId = ? ORDER BY trail_order").all(h.id) as Array<{ trailId: number }>).map((t) => t.trailId),
   }));
 }

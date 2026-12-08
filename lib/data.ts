@@ -84,12 +84,12 @@ initializeDatabase();
 seedDatabase();
 
 export async function getParks(): Promise<Park[]> {
-  const parks = db.prepare("SELECT * FROM parks ORDER BY avgRating DESC").all() as any[];
+  const parks = db.prepare("SELECT * FROM parks ORDER BY avgRating DESC").all() as Array<{ id: number; name: string; city: string; state: string; description: string; avgRating: number }>;
   return parks.map((p) => ({
     ...p,
     city: p.city || "",
     state: p.state || "",
-    trailCount: (db.prepare("SELECT COUNT(*) as cnt FROM trails WHERE parkId = ?").get(p.id) as any).cnt,
+    trailCount: (db.prepare("SELECT COUNT(*) as cnt FROM trails WHERE parkId = ?").get(p.id) as { cnt: number }).cnt,
     permits: [],
     topo: { cx: Math.random() * 300 + 50, cy: Math.random() * 100 + 50, rot: Math.random() * 60 - 30 },
   }));
@@ -101,12 +101,12 @@ export async function getPark(id: number): Promise<Park | undefined> {
 }
 
 export async function getTrails(): Promise<Trail[]> {
-  const trails = db.prepare("SELECT * FROM trails ORDER BY name").all() as any[];
+  const trails = db.prepare("SELECT * FROM trails ORDER BY name").all() as Array<{ id: number; parkId: number; name: string; description: string; elevation: number; length: number; difficulty: string; route: string; start: string; end: string; topo: string; avgRating: number; accessNotes: string }>;
   return trails.map((t) => ({
     ...t,
     trailType: (["Loop", "Out and back", "Point to point"] as const)[t.id % 3],
     estTime: Math.ceil(t.length / 2),
-    hikesLogged: (db.prepare("SELECT COUNT(DISTINCT hikeId) as cnt FROM hike_trails WHERE trailId = ?").get(t.id) as any).cnt,
+    hikesLogged: (db.prepare("SELECT COUNT(DISTINCT hikeId) as cnt FROM hike_trails WHERE trailId = ?").get(t.id) as { cnt: number }).cnt,
     conditions: [],
     speciesSeen: [],
     start: [Math.random() * 300 + 50, Math.random() * 300 + 50] as [number, number],
@@ -126,7 +126,7 @@ export async function getTrailsForPark(parkId: number): Promise<Trail[]> {
 }
 
 export async function getSpecies(): Promise<Species[]> {
-  const species = db.prepare("SELECT * FROM species ORDER BY commonName").all() as any[];
+  const species = db.prepare("SELECT * FROM species ORDER BY commonName").all() as Array<{ id: number; commonName: string; scientificName: string; category: string; description: string }>;
   return species.map((s) => ({
     ...s,
     category: (s.category === "Flora" ? "Flora" : "Fauna") as "Flora" | "Fauna",
@@ -143,7 +143,7 @@ export async function getSpeciesByIds(ids: number[]): Promise<Species[]> {
 }
 
 export async function getHiker(): Promise<Hiker> {
-  const hiker = db.prepare("SELECT * FROM hikers WHERE id = ?").get(currentHikerId) as any;
+  const hiker = db.prepare("SELECT * FROM hikers WHERE id = ?").get(currentHikerId) as { name: string; hikeCount: number; totalDistanceWalked: number; maxElevationReached: number; speciesSpotted: number } | undefined;
   return {
     username: hiker?.name || "Default Hiker",
     hikeCount: hiker?.hikeCount || 0,
@@ -161,11 +161,11 @@ export async function getHikes(): Promise<Hike[]> {
        WHERE h.hikerId = ?
        ORDER BY h.date DESC`
     )
-    .all(currentHikerId) as any[];
+    .all(currentHikerId) as Array<{ id: number; date: string; milesCovered: number; rating: number; perceivedDifficulty: string; comments: string; parkName: string }>;
 
   return hikes.map((h) => ({
     ...h,
-    trailIds: (db.prepare("SELECT trailId FROM hike_trails WHERE hikeId = ? ORDER BY trail_order").all(h.id) as any[]).map((t) => t.trailId),
+    trailIds: (db.prepare("SELECT trailId FROM hike_trails WHERE hikeId = ? ORDER BY trail_order").all(h.id) as Array<{ trailId: number }>).map((t) => t.trailId),
   }));
 }
 
@@ -179,7 +179,7 @@ export async function getRecentSightings(): Promise<Species[]> {
        ORDER BY s.createdAt DESC
        LIMIT 5`
     )
-    .all(currentHikerId) as any[];
+    .all(currentHikerId) as Array<{ id: number; commonName: string; scientificName: string; category: string }>;
 
   return sightings.map((s) => ({
     ...s,
@@ -191,7 +191,7 @@ export async function getRecentSightings(): Promise<Species[]> {
   }));
 }
 
-export async function getTrailReviews(_trailId: number): Promise<Review[]> {
+export async function getTrailReviews(): Promise<Review[]> {
   return [];
 }
 
@@ -211,7 +211,7 @@ export async function saveHike(input: {
   const parkName = (() => {
     const trail = db
       .prepare("SELECT p.name FROM trails t JOIN parks p ON t.parkId = p.id WHERE t.id = ?")
-      .get(input.trailIds[0]) as any;
+      .get(input.trailIds[0]) as { name: string } | undefined;
     return trail?.name || "Unknown Park";
   })();
 
@@ -246,7 +246,7 @@ export async function saveHike(input: {
         `SELECT MAX(elevation) as maxElev FROM trails
          WHERE id IN (${input.trailIds.map(() => "?").join(",")})`
       )
-      .get(...input.trailIds) as any;
+      .get(...input.trailIds) as { maxElev: number } | undefined;
 
     if (maxElevation?.maxElev) {
       db.prepare("UPDATE hikers SET maxElevationReached = MAX(maxElevationReached, ?) WHERE id = ?").run(maxElevation.maxElev, currentHikerId);
@@ -262,7 +262,7 @@ export async function saveHike(input: {
 }
 
 function seedDatabase() {
-  const count = db.prepare("SELECT COUNT(*) as cnt FROM parks").get() as any;
+  const count = db.prepare("SELECT COUNT(*) as cnt FROM parks").get() as { cnt: number };
   if (count.cnt > 0) return;
 
   const transaction = db.transaction(() => {

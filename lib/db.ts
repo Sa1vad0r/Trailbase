@@ -16,7 +16,7 @@ export function initializeDatabase() {
     db.exec("DROP TABLE IF EXISTS species");
     db.exec("DROP TABLE IF EXISTS trails");
     db.exec("DROP TABLE IF EXISTS parks");
-  } catch (e) {
+  } catch {
     console.log("Tables didn't exist, creating fresh");
   }
 

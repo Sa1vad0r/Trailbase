@@ -85,14 +85,17 @@ seedDatabase();
 
 export async function getParks(): Promise<Park[]> {
   const parks = db.prepare("SELECT * FROM parks ORDER BY avgRating DESC").all() as Array<{ id: number; name: string; city: string; state: string; description: string; avgRating: number }>;
-  return parks.map((p) => ({
-    ...p,
-    city: p.city || "",
-    state: p.state || "",
-    trailCount: (db.prepare("SELECT COUNT(*) as cnt FROM trails WHERE parkId = ?").get(p.id) as { cnt: number }).cnt,
-    permits: [],
-    topo: { cx: Math.random() * 300 + 50, cy: Math.random() * 100 + 50, rot: Math.random() * 60 - 30 },
-  }));
+  return parks.map((p) => {
+    const seed = p.id * 12345;
+    return {
+      ...p,
+      city: p.city || "",
+      state: p.state || "",
+      trailCount: (db.prepare("SELECT COUNT(*) as cnt FROM trails WHERE parkId = ?").get(p.id) as { cnt: number }).cnt,
+      permits: [],
+      topo: { cx: ((seed % 251) + 50), cy: ((seed % 101) + 50), rot: ((seed % 61) - 30) },
+    };
+  });
 }
 
 export async function getPark(id: number): Promise<Park | undefined> {
@@ -102,26 +105,30 @@ export async function getPark(id: number): Promise<Park | undefined> {
 
 export async function getTrails(): Promise<Trail[]> {
   const trails = db.prepare("SELECT * FROM trails ORDER BY name").all() as Array<{ id: number; parkId: number; name: string; description: string; elevation: number; length: number; difficulty: string; route: string; start: string; end: string; topo: string; avgRating: number; accessNotes: string }>;
-  return trails.map((t) => ({
-    id: t.id,
-    parkId: t.parkId,
-    name: t.name,
-    description: t.description,
-    elevation: t.elevation,
-    distanceMi: t.length,
-    difficulty: (t.difficulty as Difficulty) || "Easy",
-    route: t.route,
-    topo: { cx: Math.random() * 300 + 50, cy: Math.random() * 100 + 50, rot: Math.random() * 60 - 30 },
-    avgRating: t.avgRating,
-    accessNotes: t.accessNotes,
-    trailType: (["Loop", "Out and back", "Point to point"] as const)[t.id % 3],
-    estTime: Math.ceil(t.length / 2),
-    hikesLogged: (db.prepare("SELECT COUNT(DISTINCT hikeId) as cnt FROM hike_trails WHERE trailId = ?").get(t.id) as { cnt: number }).cnt,
-    conditions: [],
-    speciesSeen: [],
-    start: [Math.random() * 300 + 50, Math.random() * 300 + 50] as [number, number],
-    end: [Math.random() * 300 + 50, Math.random() * 300 + 50] as [number, number],
-  }));
+  return trails.map((t) => {
+    const seed1 = t.id * 12345;
+    const seed2 = t.id * 54321;
+    return {
+      id: t.id,
+      parkId: t.parkId,
+      name: t.name,
+      description: t.description,
+      elevation: t.elevation,
+      distanceMi: t.length,
+      difficulty: (t.difficulty as Difficulty) || "Easy",
+      route: t.route,
+      topo: { cx: ((seed1 % 251) + 50), cy: ((seed1 % 101) + 50), rot: ((seed1 % 61) - 30) },
+      avgRating: t.avgRating,
+      accessNotes: t.accessNotes,
+      trailType: (["Loop", "Out and back", "Point to point"] as const)[t.id % 3],
+      estTime: Math.ceil(t.length / 2),
+      hikesLogged: (db.prepare("SELECT COUNT(DISTINCT hikeId) as cnt FROM hike_trails WHERE trailId = ?").get(t.id) as { cnt: number }).cnt,
+      conditions: [],
+      speciesSeen: [],
+      start: [((seed1 % 251) + 50), ((seed2 % 251) + 50)] as [number, number],
+      end: [((seed2 % 251) + 50), ((seed1 % 251) + 50)] as [number, number],
+    };
+  });
 }
 
 export async function getTrail(id: number): Promise<Trail | undefined> {

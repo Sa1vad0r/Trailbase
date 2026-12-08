@@ -143,14 +143,17 @@ export async function getTrailsForPark(parkId: number): Promise<Trail[]> {
 
 export async function getSpecies(): Promise<Species[]> {
   const species = db.prepare("SELECT * FROM species ORDER BY commonName").all() as Array<{ id: number; commonName: string; scientificName: string; category: string; description: string }>;
-  return species.map((s) => ({
-    ...s,
-    category: (s.category === "Flora" ? "Flora" : "Fauna") as "Flora" | "Fauna",
-    dangerous: Math.random() > 0.7,
-    endangered: Math.random() > 0.8,
-    habitat: "Varies by species",
-    behavior: "Active year-round",
-  }));
+  return species.map((s) => {
+    const seed = s.id * 12345;
+    return {
+      ...s,
+      category: (s.category === "Flora" ? "Flora" : "Fauna") as "Flora" | "Fauna",
+      dangerous: (seed % 100) > 70,
+      endangered: (seed % 100) > 80,
+      habitat: "Varies by species",
+      behavior: "Active year-round",
+    };
+  });
 }
 
 export async function getSpeciesByIds(ids: number[]): Promise<Species[]> {

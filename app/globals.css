@@ -1,26 +1,44 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* TrailBase colors */
+  --color-tb-bg: #0b100d;
+  --color-tb-surface: #131a16;
+  --color-tb-surface2: #16241c;
+  --color-tb-chip: #1c2722;
+  --color-tb-border: #243029;
+  --color-tb-soft: #1b2620;
+  --color-tb-strong: #2a3a32;
+  --color-tb-text: #ecf4ee;
+  --color-tb-textsoft: #c5d3ca;
+  --color-tb-muted: #98a89e;
+  --color-tb-green: #3fe08a;
+  --color-tb-greenhover: #6ceba6;
+  --color-tb-ongreen: #07110b;
+
+  /* Status tags */
+  --color-tb-warn-bg: #2a1f14;
+  --color-tb-warn-border: #4a3820;
+  --color-tb-warn-text: #f2c48a;
+  --color-tb-danger-bg: #2a1818;
+  --color-tb-danger-border: #4a2424;
+  --color-tb-danger-text: #f2a5a5;
 }
 
+/* Font families. The next/font variables are --font-space-grotesk and
+   --font-inter (set in app/layout.tsx); these map them to Tailwind's
+   font-display / font-body utilities. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-tb-bg);
+  color: var(--color-tb-text);
+  font-family: var(--font-body);
 }

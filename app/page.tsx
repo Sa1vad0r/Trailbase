@@ -1,69 +1,100 @@
-import Image from "next/image";
+import Link from "next/link";
+import { getHiker, getHikes, getParks, getRecentSightings, getTrails } from "@/lib/data";
+import Search from "./components/Search";
+import { RouteArt } from "./components/Topo";
+import { Container, ParkCard, SectionHeading, SpeciesTags, StatCard } from "./components/ui";
 
-export default function Home() {
+export const metadata = { title: "Home" };
+
+export default async function Home() {
+  const [hiker, parks, hikes, sightings, trails] = await Promise.all([getHiker(), getParks(), getHikes(), getRecentSightings(), getTrails()]);
+  const latest = hikes[0];
+  const latestTrail = trails.find((t) => t.id === latest.trailIds[0]) ?? trails[0];
+  const latestTrails = latest.trailIds.map((id) => trails.find((t) => t.id === id)?.name).filter(Boolean);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      {/* Hero */}
+      <Container className="flex flex-wrap items-center gap-12 pb-12 pt-16">
+        <div className="flex flex-[1_1_480px] flex-col gap-6">
+          <div className="text-[13px] font-semibold uppercase tracking-[1.4px] text-tb-green">Your hiking logbook</div>
+          <h1 className="font-display text-6xl font-bold leading-[1.05] tracking-tight">Every trail you walk. Every creature you meet.</h1>
+          <p className="max-w-[520px] text-lg text-tb-muted">
+            Log the parks you visit, the trails you link together, and the wildlife you spot along the way. TrailBase keeps the numbers so you can keep walking.
           </p>
+          <Search withButton className="max-w-[560px]" />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Latest hike card with the trail route */}
+        <Link href={`/trails/${latestTrail.id}`} className="relative flex min-h-[360px] flex-[1_1_380px] flex-col justify-end overflow-hidden rounded-[20px] border border-tb-border bg-tb-surface p-7 transition-colors hover:border-tb-green">
+          <RouteArt route={latestTrail.route} start={latestTrail.start} end={latestTrail.end} topo={latestTrail.topo} dashed />
+          <div className="relative flex flex-col gap-1.5">
+            <div className="text-[13px] text-tb-muted">Your latest hike · {latest.date}, 2026</div>
+            <div className="font-display text-[26px] font-semibold leading-tight">{latestTrails.join(" to ")}</div>
+            <div className="text-tb-muted">{latest.parkName}</div>
+            <div className="mt-3.5 flex gap-7">
+              <div><div className="text-[22px] font-semibold">{latest.milesCovered} mi</div><div className="text-[13px] text-tb-muted">Distance</div></div>
+              <div><div className="text-[22px] font-semibold">{latest.trailIds.length}</div><div className="text-[13px] text-tb-muted">Trails</div></div>
+              <div><div className="text-[22px] font-semibold text-tb-green">{latest.rating.toFixed(1)}</div><div className="text-[13px] text-tb-muted">Your rating</div></div>
+            </div>
+          </div>
+        </Link>
+      </Container>
+
+      {/* Your stats (derived from the hiker's own hikes) */}
+      <Container className="flex flex-wrap gap-4 pb-14 pt-4">
+        <StatCard label="Hikes logged" value={hiker.hikeCount} />
+        <StatCard label="Total distance walked" value={hiker.totalDistanceWalked} unit="mi" />
+        <StatCard label="Max elevation reached" value={hiker.maxElevationReached.toLocaleString()} unit="ft" />
+        <StatCard label="Species spotted" value={hiker.speciesSpotted} />
+      </Container>
+
+      {/* Top parks */}
+      <Container className="pb-16">
+        <SectionHeading title="Top rated parks" href="/parks" linkText="View all parks" />
+        <div className="flex flex-wrap gap-5">
+          {parks.slice(0, 3).map((p) => (
+            <ParkCard key={p.id} park={p} firstTrailId={trails.find((t) => t.parkId === p.id)?.id} />
+          ))}
         </div>
-      </main>
-    </div>
+      </Container>
+
+      {/* Recent hikes + sightings */}
+      <Container className="flex flex-wrap items-start gap-8 pb-16">
+        <div className="min-w-0 flex-[3_1_560px]">
+          <SectionHeading title="Recent hikes" href="/profile" linkText="Full history" />
+          <div className="overflow-x-auto rounded-[18px] border border-tb-border bg-tb-surface">
+            <div className="min-w-[560px]">
+              <div className="flex border-b border-tb-border px-5 py-3.5 text-[13px] text-tb-muted">
+                <div className="flex-[3]">Trail</div><div className="flex-1">Date</div><div className="flex-1">Miles</div><div className="flex-1">Rating</div><div className="flex-1">Felt</div>
+              </div>
+              {hikes.slice(0, 3).map((h, i) => (
+                <div key={h.id} className={`flex items-center px-5 py-4 ${i < 2 ? "border-b border-tb-soft" : ""}`}>
+                  <div className="flex-[3]">
+                    <div className="font-semibold">{trails.find((t) => t.id === h.trailIds[0])?.name}</div>
+                    <div className="text-[13px] text-tb-muted">{h.parkName}</div>
+                  </div>
+                  <div className="flex-1">{h.date}</div>
+                  <div className="flex-1">{h.milesCovered}</div>
+                  <div className="flex-1 font-semibold text-tb-green">{h.rating} / 5</div>
+                  <div className="flex-1">{h.perceivedDifficulty}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="min-w-0 flex-[2_1_340px]">
+          <SectionHeading title="Recent sightings" href="/wildlife" linkText="All wildlife" />
+          <div className="flex flex-col gap-3">
+            {sightings.map((s) => (
+              <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-tb-border bg-tb-surface px-[18px] py-4">
+                <div><div className="font-semibold">{s.commonName}</div><div className="text-[13px] italic text-tb-muted">{s.scientificName}</div></div>
+                <SpeciesTags s={s} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Container>
+    </>
   );
 }

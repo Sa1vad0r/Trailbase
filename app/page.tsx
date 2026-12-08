@@ -2,13 +2,18 @@ import Link from "next/link";
 import { getHiker, getHikes, getParks, getRecentSightings, getTrails } from "@/lib/data";
 import Search from "./components/Search";
 import { RouteArt } from "./components/Topo";
-import { Container, ParkCard, SectionHeading, SpeciesTags, StatCard } from "./components/ui";
+import { Container, ParkCard, PrimaryButton, SectionHeading, SpeciesTags, StatCard } from "./components/ui";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const [hiker, parks, hikes, sightings, trails] = await Promise.all([getHiker(), getParks(), getHikes(), getRecentSightings(), getTrails()]);
+  if (hikes.length === 0) {
+    return (
+      <Container className="pb-20 pt-24"><h1 className="font-display text-4xl font-bold">Welcome to TrailBase</h1><p className="mt-3 text-tb-muted">You have not logged a hike yet.</p><div className="mt-6"><PrimaryButton href="/log">Log your first hike</PrimaryButton></div></Container>
+    );
+  }
   const latest = hikes[0];
   const latestTrail = trails.find((t) => t.id === latest.trailIds[0]) ?? trails[0];
   const latestTrails = latest.trailIds.map((id) => trails.find((t) => t.id === id)?.name).filter(Boolean);
@@ -30,7 +35,7 @@ export default async function Home() {
         <Link href={`/trails/${latestTrail.id}`} className="relative flex min-h-[360px] flex-[1_1_380px] flex-col justify-end overflow-hidden rounded-[20px] border border-tb-border bg-tb-surface p-7 transition-colors hover:border-tb-green">
           <RouteArt route={latestTrail.route} start={latestTrail.start} end={latestTrail.end} topo={latestTrail.topo} dashed />
           <div className="relative flex flex-col gap-1.5">
-            <div className="text-[13px] text-tb-muted">Your latest hike · {latest.date}, 2026</div>
+            <div className="text-[13px] text-tb-muted">Your latest hike · {latest.date}</div>
             <div className="font-display text-[26px] font-semibold leading-tight">{latestTrails.join(" to ")}</div>
             <div className="text-tb-muted">{latest.parkName}</div>
             <div className="mt-3.5 flex gap-7">

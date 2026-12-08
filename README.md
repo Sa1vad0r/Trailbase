@@ -34,3 +34,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Deploying to Vercel
+
+The app uses SQLite via better-sqlite3. On Vercel the filesystem is read-only except `/tmp`, so the database lives in `/tmp/trailbase.db` and is re-seeded on every cold start. Hikes saved there are NOT persistent across instances. For persistent data, switch to a hosted database such as Turso or Postgres.

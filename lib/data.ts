@@ -78,6 +78,22 @@ export type Hiker = {
 
 export type SaveResult = { ok: boolean; message?: string; error?: string };
 
+function formatDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+function routeFor(id: number): { route: string; start: [number, number]; end: [number, number] } {
+  const start: [number, number] = [50 + (id * 17) % 50, 255 + (id * 13) % 35];
+  const end: [number, number] = [270 + (id * 19) % 80, 45 + (id * 11) % 55];
+  const mx = 140 + (id * 23) % 70;
+  const my = 150 + (id * 7) % 50;
+  const [s0, s1] = start;
+  const [e0, e1] = end;
+  const route = `M${s0} ${s1} C${s0 + 40} ${s1 - 40} ${mx - 50} ${my + 30} ${mx} ${my} S${e0 - 30} ${e1 + 40} ${e0} ${e1}`;
+  return { route, start, end };
+}
+
 const currentHikerId = 1;
 
 initializeDatabase();
@@ -105,9 +121,16 @@ export async function getPark(id: number): Promise<Park | undefined> {
 
 export async function getTrails(): Promise<Trail[]> {
   const trails = db.prepare("SELECT * FROM trails ORDER BY name").all() as Array<{ id: number; parkId: number; name: string; description: string; elevation: number; length: number; difficulty: string; route: string; start: string; end: string; topo: string; avgRating: number; accessNotes: string }>;
+  const sightingRows = db
+    .prepare("SELECT DISTINCT ht.trailId, s.speciesId FROM sightings s JOIN hike_trails ht ON ht.hikeId = s.hikeId")
+    .all() as Array<{ trailId: number; speciesId: number }>;
+  const map = new Map<number, number[]>();
+  for (const row of sightingRows) {
+    map.set(row.trailId, [...(map.get(row.trailId) ?? []), row.speciesId]);
+  }
+
   return trails.map((t) => {
     const seed1 = t.id * 12345;
-    const seed2 = t.id * 54321;
     return {
       id: t.id,
       parkId: t.parkId,
@@ -116,7 +139,7 @@ export async function getTrails(): Promise<Trail[]> {
       elevation: t.elevation,
       distanceMi: t.length,
       difficulty: (t.difficulty as Difficulty) || "Easy",
-      route: t.route,
+      ...routeFor(t.id),
       topo: { cx: ((seed1 % 251) + 50), cy: ((seed1 % 101) + 50), rot: ((seed1 % 61) - 30) },
       avgRating: t.avgRating,
       accessNotes: t.accessNotes,
@@ -124,9 +147,7 @@ export async function getTrails(): Promise<Trail[]> {
       estTime: Math.ceil(t.length / 2),
       hikesLogged: (db.prepare("SELECT COUNT(DISTINCT hikeId) as cnt FROM hike_trails WHERE trailId = ?").get(t.id) as { cnt: number }).cnt,
       conditions: [],
-      speciesSeen: [],
-      start: [((seed1 % 251) + 50), ((seed2 % 251) + 50)] as [number, number],
-      end: [((seed2 % 251) + 50), ((seed1 % 251) + 50)] as [number, number],
+      speciesSeen: map.get(t.id) ?? [],
     };
   });
 }
@@ -178,13 +199,13 @@ export async function getHikes(): Promise<Hike[]> {
       `SELECT h.id, h.date, h.milesCovered, h.rating, h.perceivedDifficulty, h.comments, h.parkName
        FROM hikes h
        WHERE h.hikerId = ?
-       ORDER BY h.date DESC`
+       ORDER BY h.date DESC, h.id DESC`
     )
     .all(currentHikerId) as Array<{ id: number; date: string; milesCovered: number; rating: number; perceivedDifficulty: string; comments: string; parkName: string }>;
 
   return hikes.map((h) => ({
     id: h.id,
-    date: h.date,
+    date: formatDate(h.date),
     milesCovered: h.milesCovered,
     rating: h.rating,
     perceivedDifficulty: (h.perceivedDifficulty as "Easy" | "Moderate" | "Hard" | "Extreme") || "Moderate",
@@ -216,8 +237,26 @@ export async function getRecentSightings(): Promise<Species[]> {
   }));
 }
 
-export async function getTrailReviews(): Promise<Review[]> {
-  return [];
+export async function getTrailReviews(trailId: number): Promise<Review[]> {
+  const rows = db
+    .prepare(
+      `SELECT hk.name AS username, h.date, h.rating, h.perceivedDifficulty, h.comments
+       FROM hikes h
+       JOIN hikers hk ON hk.id = h.hikerId
+       WHERE h.comments IS NOT NULL AND h.comments <> ''
+         AND h.id IN (SELECT hikeId FROM hike_trails WHERE trailId = ?)
+       ORDER BY h.date DESC
+       LIMIT 5`
+    )
+    .all(trailId) as Array<{ username: string; date: string; rating: number | null; perceivedDifficulty: string | null; comments: string }>;
+
+  return rows.map((r) => ({
+    username: r.username,
+    date: formatDate(r.date),
+    rating: r.rating ?? 0,
+    felt: (r.perceivedDifficulty ?? "moderate").toLowerCase(),
+    text: r.comments,
+  }));
 }
 
 export async function saveHike(input: {
@@ -233,11 +272,19 @@ export async function saveHike(input: {
     return { ok: false, error: "Date and at least one trail are required" };
   }
 
+  const distinctTrailIds = Array.from(new Set(input.trailIds));
+  const existing = db
+    .prepare(`SELECT COUNT(*) AS c FROM trails WHERE id IN (${distinctTrailIds.map(() => "?").join(",")})`)
+    .get(...distinctTrailIds) as { c: number };
+  if (existing.c !== distinctTrailIds.length) {
+    return { ok: false, error: "One of the selected trails does not exist." };
+  }
+
   const parkName = (() => {
-    const trail = db
+    const park = db
       .prepare("SELECT p.name FROM trails t JOIN parks p ON t.parkId = p.id WHERE t.id = ?")
       .get(input.trailIds[0]) as { name: string } | undefined;
-    return trail?.name || "Unknown Park";
+    return park?.name || "Unknown Park";
   })();
 
   const transaction = db.transaction(() => {
@@ -250,8 +297,8 @@ export async function saveHike(input: {
 
     const hikeId = hikeResult.lastInsertRowid;
 
-    for (let i = 0; i < input.trailIds.length; i++) {
-      db.prepare("INSERT INTO hike_trails (hikeId, trailId, trail_order) VALUES (?, ?, ?)").run(hikeId, input.trailIds[i], i);
+    for (let i = 0; i < distinctTrailIds.length; i++) {
+      db.prepare("INSERT INTO hike_trails (hikeId, trailId, trail_order) VALUES (?, ?, ?)").run(hikeId, distinctTrailIds[i], i + 1);
     }
 
     for (const sighting of input.sightings) {
@@ -262,16 +309,16 @@ export async function saveHike(input: {
       `UPDATE hikers SET
         hikeCount = hikeCount + 1,
         totalDistanceWalked = totalDistanceWalked + ?,
-        speciesSpotted = speciesSpotted + ?
+        speciesSpotted = (SELECT COUNT(DISTINCT s.speciesId) FROM sightings s JOIN hikes h ON h.id = s.hikeId WHERE h.hikerId = ?)
        WHERE id = ?`
-    ).run(input.milesCovered, input.sightings.length, currentHikerId);
+    ).run(input.milesCovered, currentHikerId, currentHikerId);
 
     const maxElevation = db
       .prepare(
         `SELECT MAX(elevation) as maxElev FROM trails
-         WHERE id IN (${input.trailIds.map(() => "?").join(",")})`
+         WHERE id IN (${distinctTrailIds.map(() => "?").join(",")})`
       )
-      .get(...input.trailIds) as { maxElev: number } | undefined;
+      .get(...distinctTrailIds) as { maxElev: number } | undefined;
 
     if (maxElevation?.maxElev) {
       db.prepare("UPDATE hikers SET maxElevationReached = MAX(maxElevationReached, ?) WHERE id = ?").run(maxElevation.maxElev, currentHikerId);
@@ -282,15 +329,16 @@ export async function saveHike(input: {
     transaction();
     return { ok: true, message: "Hike saved successfully!" };
   } catch (err) {
-    return { ok: false, error: `Failed to save hike: ${err instanceof Error ? err.message : "Unknown error"}` };
+    console.error(err);
+    return { ok: false, error: "Could not save the hike. Please try again." };
   }
 }
 
 function seedDatabase() {
-  const count = db.prepare("SELECT COUNT(*) as cnt FROM parks").get() as { cnt: number };
-  if (count.cnt > 0) return;
-
   const transaction = db.transaction(() => {
+    const count = db.prepare("SELECT COUNT(*) as cnt FROM parks").get() as { cnt: number };
+    if (count.cnt > 0) return;
+
     const parks = [
       { name: "Big Bend National Park", city: "Brewster County", state: "TX", description: "Chihuahuan Desert canyons, river overlooks and the Chisos Mountains." },
       { name: "Zion National Park", city: "Springdale", state: "UT", description: "Sandstone cliffs, narrow slot canyons and river walks." },
@@ -332,15 +380,15 @@ function seedDatabase() {
     db.prepare("INSERT INTO hikers (id, name, hikeCount, totalDistanceWalked, maxElevationReached, speciesSpotted) VALUES (?, ?, ?, ?, ?, ?)").run(
       currentHikerId,
       "trailsal",
-      6,
-      28.4,
+      3,
+      21,
       6850,
-      4
+      0
     );
 
     const hikes = [
       {
-        date: "Nov 2",
+        date: "2026-11-02",
         milesCovered: 6.9,
         rating: 5,
         perceivedDifficulty: "Moderate",
@@ -349,7 +397,7 @@ function seedDatabase() {
         parkName: "Big Bend",
       },
       {
-        date: "Oct 25",
+        date: "2026-10-25",
         milesCovered: 3.2,
         rating: 4,
         perceivedDifficulty: "Easy",
@@ -357,7 +405,7 @@ function seedDatabase() {
         trailIds: [3],
         parkName: "Zion",
       },
-      { date: "Oct 11", milesCovered: 10.9, rating: 5, perceivedDifficulty: "Hard", comments: "", trailIds: [4], parkName: "Great Smoky Mountains" },
+      { date: "2026-10-11", milesCovered: 10.9, rating: 5, perceivedDifficulty: "Hard", comments: "", trailIds: [4], parkName: "Great Smoky Mountains" },
     ];
 
     hikes.forEach((h) => {
@@ -370,10 +418,10 @@ function seedDatabase() {
 
       const hikeId = result.lastInsertRowid as number;
       h.trailIds.forEach((trailId, i) => {
-        db.prepare("INSERT INTO hike_trails (hikeId, trailId, trail_order) VALUES (?, ?, ?)").run(hikeId, trailId, i);
+        db.prepare("INSERT INTO hike_trails (hikeId, trailId, trail_order) VALUES (?, ?, ?)").run(hikeId, trailId, i + 1);
       });
     });
   });
 
-  transaction();
+  transaction.immediate();
 }

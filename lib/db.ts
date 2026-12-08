@@ -1,25 +1,16 @@
 import Database from "better-sqlite3";
 import path from "path";
 
-const dbPath = path.join(process.cwd(), "trailbase.db");
+const dbPath = process.env.VERCEL
+  ? "/tmp/trailbase.db"
+  : path.join(process.cwd(), "trailbase.db");
 const db = new Database(dbPath);
 
 db.pragma("journal_mode = WAL");
+db.pragma("busy_timeout = 5000");
+db.pragma("foreign_keys = ON");
 
 export function initializeDatabase() {
-  try {
-    db.exec("PRAGMA foreign_keys = ON");
-    db.exec("DROP TABLE IF EXISTS sightings");
-    db.exec("DROP TABLE IF EXISTS hike_trails");
-    db.exec("DROP TABLE IF EXISTS hikes");
-    db.exec("DROP TABLE IF EXISTS hikers");
-    db.exec("DROP TABLE IF EXISTS species");
-    db.exec("DROP TABLE IF EXISTS trails");
-    db.exec("DROP TABLE IF EXISTS parks");
-  } catch {
-    console.log("Tables didn't exist, creating fresh");
-  }
-
   db.exec(`
     CREATE TABLE IF NOT EXISTS parks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

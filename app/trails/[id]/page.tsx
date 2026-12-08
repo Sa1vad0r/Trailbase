@@ -25,7 +25,7 @@ export default async function TrailPage({ params }: PageProps<"/trails/[id]">) {
   const trail = await getTrail(Number(id));
   if (!trail) notFound();
 
-  const [park, reviews, wildlife] = await Promise.all([getPark(trail.parkId), getTrailReviews(), getSpeciesByIds(trail.speciesSeen)]);
+  const [park, reviews, wildlife] = await Promise.all([getPark(trail.parkId), getTrailReviews(trail.id), getSpeciesByIds(trail.speciesSeen)]);
   const permit = park?.permits[0];
 
   return (
@@ -74,7 +74,7 @@ export default async function TrailPage({ params }: PageProps<"/trails/[id]">) {
             <h2 className="mb-3.5 font-display text-[26px] tracking-tight">Recent hikes</h2>
             <div className="overflow-hidden rounded-[18px] border border-tb-border bg-tb-surface">
               {reviews.map((r, i) => (
-                <div key={r.username} className={`flex flex-col gap-2 px-6 py-5 ${i < reviews.length - 1 ? "border-b border-tb-soft" : ""}`}>
+                <div key={`${r.username}-${r.date}-${i}`} className={`flex flex-col gap-2 px-6 py-5 ${i < reviews.length - 1 ? "border-b border-tb-soft" : ""}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <span className="flex size-9 items-center justify-center rounded-full border border-tb-strong bg-tb-chip font-semibold uppercase text-tb-green">{r.username[0]}</span>

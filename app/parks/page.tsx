@@ -3,6 +3,7 @@ import ParksExplorer from "./ParksExplorer";
 import { Container } from "../components/ui";
 
 export const metadata = { title: "Explore parks" };
+export const dynamic = "force-dynamic";
 
 export default async function ParksPage({ searchParams }: PageProps<"/parks">) {
   const q = (await searchParams).q;

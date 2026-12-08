@@ -2,6 +2,7 @@ import { getHiker, getHikes, getRecentSightings, getTrails } from "@/lib/data";
 import { Container, PrimaryButton, SectionHeading, SpeciesTags, StatCard } from "../components/ui";
 
 export const metadata = { title: "Profile" };
+export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
   const [hiker, hikes, trails, species] = await Promise.all([getHiker(), getHikes(), getTrails(), getRecentSightings()]);

@@ -3,6 +3,7 @@ import { Container } from "../components/ui";
 import LogHikeForm from "./LogHikeForm";
 
 export const metadata = { title: "Log a hike" };
+export const dynamic = "force-dynamic";
 
 export default async function LogPage() {
   const [trails, species, hiker] = await Promise.all([getTrails(), getSpecies(), getHiker()]);

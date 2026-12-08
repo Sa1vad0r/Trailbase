@@ -4,6 +4,8 @@ import { getPark, getSpeciesByIds, getTrail, getTrailReviews } from "@/lib/data"
 import { TrailMap } from "../../components/Topo";
 import { Container, GhostButton, PrimaryButton, Star, Tag } from "../../components/ui";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: PageProps<"/trails/[id]">) {
   const trail = await getTrail(Number((await params).id));
   return { title: trail?.name ?? "Trail" };

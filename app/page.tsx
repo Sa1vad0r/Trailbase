@@ -5,6 +5,7 @@ import { RouteArt } from "./components/Topo";
 import { Container, ParkCard, SectionHeading, SpeciesTags, StatCard } from "./components/ui";
 
 export const metadata = { title: "Home" };
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const [hiker, parks, hikes, sightings, trails] = await Promise.all([getHiker(), getParks(), getHikes(), getRecentSightings(), getTrails()]);

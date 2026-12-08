@@ -4,6 +4,7 @@ import { Container, Rating, Tag } from "../components/ui";
 import { RouteArt } from "../components/Topo";
 
 export const metadata = { title: "Trails" };
+export const dynamic = "force-dynamic";
 
 export default async function TrailsPage() {
   const [trails, parks] = await Promise.all([getTrails(), getParks()]);

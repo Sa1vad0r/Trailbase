@@ -2,6 +2,7 @@ import { getSpecies } from "@/lib/data";
 import { Container, SpeciesTags } from "../components/ui";
 
 export const metadata = { title: "Wildlife" };
+export const dynamic = "force-dynamic";
 
 export default async function WildlifePage() {
   const species = await getSpecies();
